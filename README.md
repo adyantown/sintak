@@ -18,7 +18,7 @@ Tujuannya adalah mempermudah peninjauan kehadiran sekaligus membedakan ketidakha
 - Membedakan status Hadir Penuh, Jam Kerja Kurang, Alpa, Cuti, Sakit, Izin, Dinas Luar, Tidak Check-in, dan Tidak Check-out.
 - Menyediakan rekap batch yang responsif serta filter status kehadiran.
 - Mengekspor rincian atau rekap batch ke CSV.
-- Membuat PDF rekap bulanan berorientasi landscape, dengan kop KPU, status check-in/check-out per tanggal, dan blok tanda tangan Plt. Sekretaris.
+- Membuat PDF rekap bulanan berorientasi landscape, dengan kop KPU, status check-in/check-out per tanggal, blok tanda tangan, dan halaman ringkasan ketidakhadiran serta absensi tidak lengkap per pegawai.
 - Mengenali hari libur yang didaftarkan secara eksplisit, menampilkan keterangannya, dan mengecualikannya dari perhitungan hari kerja dan Alpa.
 
 ## Kalender hari libur

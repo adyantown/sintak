@@ -7,7 +7,19 @@ const EMPLOYEE_ROW_HEIGHT = 30;
 const FOOTER_HEIGHT = 18;
 const SIGNATURE_GAP = 14;
 const SIGNATURE_BLOCK_HEIGHT = 112;
+const SUMMARY_HEADER_HEIGHT = 140;
+const SUMMARY_SECTION_HEIGHT = 20;
+const SUMMARY_LINE_GAP = 4;
 const MONTH_NAMES = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+const ABSENCE_CATEGORIES = [
+    { status: 'Cuti', title: 'CUTI' },
+    { status: 'Sakit', title: 'SAKIT' },
+    { status: 'Izin', title: 'IZIN' },
+    { status: 'Dinas Luar (DL)', title: 'DINAS LUAR (DL)' },
+    { status: 'Tidak Melakukan Absensi', title: 'ALPA / TIDAK MELAKUKAN ABSENSI' },
+    { status: 'Tidak Cek Out', title: 'TIDAK MELAKUKAN CHECK-OUT' },
+    { status: 'Tidak Cek Masuk', title: 'TIDAK MELAKUKAN CHECK-IN' },
+];
 
 function getAttendanceMarks(record) {
     if (record.isHoliday) {
@@ -369,6 +381,175 @@ function getMarkColor(mark) {
     return '#111827';
 }
 
+function formatDayList(days) {
+    if (days.length < 2) return String(days[0] || '');
+    if (days.length === 2) return `${days[0]} dan ${days[1]}`;
+    return `${days.slice(0, -1).join(', ')}, dan ${days[days.length - 1]}`;
+}
+
+function buildAbsenceSummary(employees) {
+    return ABSENCE_CATEGORIES.flatMap(({ status, title }) => {
+        const entries = employees.flatMap((employee) => {
+            const days = [...new Set(employee.records
+                .filter((record) => !record.isHoliday && record.status === status)
+                .map((record) => Number(record.tanggal.slice(0, 2))))]
+                .sort((first, second) => first - second);
+            return days.length > 0
+                ? [{ name: employee.name.trim(), days, text: `${employee.name.trim()}: Tanggal ${formatDayList(days)}` }]
+                : [];
+        });
+
+        return entries.length > 0 ? [{ title, entries }] : [];
+    });
+}
+
+function measureSummaryEntry(doc, text, width) {
+    return doc.font('Helvetica').fontSize(8).heightOfString(text, {
+        width,
+        lineGap: 2,
+    }) + SUMMARY_LINE_GAP;
+}
+
+function paginateAbsenceSummary(doc, groups) {
+    const contentWidth = doc.page.width - PAGE_MARGIN * 2;
+    const textWidth = contentWidth - 24;
+    const bottomY = doc.page.height - PAGE_MARGIN - FOOTER_HEIGHT - 8;
+    const pages = [];
+    let page;
+    let y;
+
+    const startPage = () => {
+        page = { sections: [] };
+        pages.push(page);
+        y = PAGE_MARGIN + SUMMARY_HEADER_HEIGHT;
+    };
+    startPage();
+
+    if (groups.length === 0) {
+        page.message = 'Tidak ada ketidakhadiran atau absensi tidak lengkap yang tercatat pada periode ini.';
+        return pages;
+    }
+
+    for (const group of groups) {
+        const headingHeight = SUMMARY_SECTION_HEIGHT;
+        const firstEntryHeight = measureSummaryEntry(doc, `- ${group.entries[0].text}`, textWidth);
+        if (y + headingHeight + firstEntryHeight > bottomY) {
+            startPage();
+        }
+
+        page.sections.push({ title: group.title, entries: [] });
+        y += headingHeight;
+
+        for (const entry of group.entries) {
+            const text = `- ${entry.text}`;
+            const entryHeight = measureSummaryEntry(doc, text, textWidth);
+            if (y + entryHeight > bottomY) {
+                startPage();
+                page.sections.push({ title: group.title, continued: true, entries: [] });
+                y += headingHeight;
+            }
+            page.sections[page.sections.length - 1].entries.push({ text, height: entryHeight });
+            y += entryHeight;
+        }
+        y += 6;
+    }
+
+    return pages;
+}
+
+function drawAbsenceSummaryHeader(doc, report, pageNumber) {
+    const pageWidth = doc.page.width;
+    const contentWidth = pageWidth - PAGE_MARGIN * 2;
+    const logoPath = path.join(__dirname, 'public', 'kpu_logo.png');
+    let y = PAGE_MARGIN;
+
+    doc.image(logoPath, PAGE_MARGIN, y, { fit: [58, 58] });
+    doc.font('Helvetica-Bold').fontSize(12).fillColor('#111111')
+        .text('KOMISI PEMILIHAN UMUM', PAGE_MARGIN, y + 2, {
+            width: contentWidth,
+            align: 'center',
+        });
+    doc.text('KABUPATEN TULANG BAWANG BARAT', PAGE_MARGIN, y + 18, {
+        width: contentWidth,
+        align: 'center',
+    });
+    doc.font('Helvetica').fontSize(8.5)
+        .text('Jalan Kh. Ahmad Dahlan Candra Mukti Kec. Tulang Bawang Tengah', PAGE_MARGIN, y + 36, {
+            width: contentWidth,
+            align: 'center',
+        });
+    doc.text('Kabupaten Tulang Bawang Barat', PAGE_MARGIN, y + 47, {
+        width: contentWidth,
+        align: 'center',
+    });
+    doc.fontSize(7.5)
+        .text('Telp: -    Email: kab_tulang bawang barat@kpu.go.id', PAGE_MARGIN, y + 57, {
+            width: contentWidth,
+            align: 'center',
+        });
+
+    y += 71;
+    doc.lineWidth(3).moveTo(PAGE_MARGIN, y).lineTo(pageWidth - PAGE_MARGIN, y).stroke('#111111');
+    y += 16;
+    doc.font('Helvetica-Bold').fontSize(11)
+        .text('RINGKASAN KETIDAKHADIRAN & ABSENSI TIDAK LENGKAP', PAGE_MARGIN, y, {
+            width: contentWidth,
+            align: 'center',
+        });
+    y += 16;
+    doc.font('Helvetica-Bold').fontSize(9)
+        .text(`BULAN ${report.month.toUpperCase()} TAHUN ${report.year}`, PAGE_MARGIN, y, {
+            width: contentWidth,
+            align: 'center',
+        });
+    y += 18;
+    if (pageNumber > 1) {
+        doc.font('Helvetica').fontSize(7).fillColor('#555555')
+            .text(`Lanjutan ringkasan - halaman ${pageNumber}`, PAGE_MARGIN, y, {
+                width: contentWidth,
+                align: 'center',
+            });
+        y += 12;
+    }
+    return y;
+}
+
+function drawAbsenceSummaryPage(doc, report, page, pageNumber) {
+    let y = drawAbsenceSummaryHeader(doc, report, pageNumber);
+    const contentWidth = doc.page.width - PAGE_MARGIN * 2;
+
+    if (page.message) {
+        doc.font('Helvetica').fontSize(10).fillColor('#333333')
+            .text(page.message, PAGE_MARGIN, y + 12, {
+                width: contentWidth,
+                align: 'center',
+            });
+        return;
+    }
+
+    for (const section of page.sections) {
+        doc.save();
+        doc.rect(PAGE_MARGIN, y, contentWidth, SUMMARY_SECTION_HEIGHT - 2).fill('#e9eef5');
+        doc.restore();
+        doc.font('Helvetica-Bold').fontSize(8).fillColor('#111111')
+            .text(`${section.title}${section.continued ? ' (LANJUTAN)' : ''}`, PAGE_MARGIN + 6, y + 5, {
+                width: contentWidth - 12,
+                lineBreak: false,
+            });
+        y += SUMMARY_SECTION_HEIGHT;
+
+        for (const entry of section.entries) {
+            doc.font('Helvetica').fontSize(8).fillColor('#222222')
+                .text(entry.text, PAGE_MARGIN + 12, y, {
+                    width: contentWidth - 24,
+                    lineGap: 2,
+                });
+            y += entry.height;
+        }
+        y += 6;
+    }
+}
+
 async function createAttendanceReport(report) {
     validateAttendanceReport(report);
 
@@ -381,6 +562,7 @@ async function createAttendanceReport(report) {
         recordsByDay: new Map(employee.records.map((record) => [Number(record.tanggal.slice(0, 2)), record])),
     }));
     const holidayNotes = [...new Map(report.employees.flatMap((employee) => employee.records.filter((record) => record.isHoliday && record.holidayName).map((record) => [record.tanggal, { date: record.tanggal, name: record.holidayName }]))).values()].sort((a, b) => Number(a.date.slice(0, 2)) - Number(b.date.slice(0, 2)));
+    const absenceSummary = buildAbsenceSummary(report.employees);
     const availableHeight = 842 - PAGE_MARGIN * 2 - FOOTER_HEIGHT;
     const firstPageHeaderExtra = holidayNotes.length > 0 ? 10 : 0;
     const firstPageRows = Math.floor((availableHeight - 145 - 20 - firstPageHeaderExtra) / EMPLOYEE_ROW_HEIGHT);
@@ -415,13 +597,14 @@ async function createAttendanceReport(report) {
         remainingEmployees -= rows;
         return rows;
     });
-    const totalPages = pageRowCounts.length;
+    const tablePageCount = pageRowCounts.length;
     const generatedAt = new Date();
 
     const doc = new PDFDocument({
         size: 'A3',
         layout: 'landscape',
         margins: { top: PAGE_MARGIN, right: PAGE_MARGIN, bottom: PAGE_MARGIN, left: PAGE_MARGIN },
+        bufferPages: true,
         compress: true,
         info: {
             Title: `Rekapitulasi Kehadiran ${month} ${report.year}`,
@@ -429,6 +612,8 @@ async function createAttendanceReport(report) {
             Subject: 'Rekapitulasi status check-in dan check-out pegawai',
         },
     });
+    const summaryPages = paginateAbsenceSummary(doc, absenceSummary);
+    const totalPages = tablePageCount + summaryPages.length;
     const chunks = [];
     doc.on('data', (chunk) => chunks.push(chunk));
     const completed = new Promise((resolve, reject) => {
@@ -450,15 +635,30 @@ async function createAttendanceReport(report) {
             geometry.nextY += EMPLOYEE_ROW_HEIGHT;
             employeeIndex++;
         }
-        if (pageNumber === totalPages) {
+        if (pageNumber === tablePageCount) {
             drawSignature(doc, geometry.nextY + SIGNATURE_GAP, generatedAt);
         }
-        drawPageFooter(doc, pageNumber, totalPages);
         pageNumber++;
+    }
+
+    summaryPages.forEach((summaryPage, index) => {
+        doc.addPage();
+        const summaryPageNumber = index + 1;
+        drawAbsenceSummaryPage(doc, { month, year: report.year }, summaryPage, summaryPageNumber);
+    });
+
+    for (let index = 0; index < totalPages; index++) {
+        doc.switchToPage(index);
+        drawPageFooter(doc, index + 1, totalPages);
     }
 
     doc.end();
     return completed;
 }
 
-module.exports = { createAttendanceReport, getAttendanceMarks, validateAttendanceReport };
+module.exports = {
+    buildAbsenceSummary,
+    createAttendanceReport,
+    getAttendanceMarks,
+    validateAttendanceReport,
+};
