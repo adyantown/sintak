@@ -1,8 +1,8 @@
-# Absensi Parser & Jam Kerja
+# SINTAK — Sistem Informasi Tarik Absensi Kerja
 
 ## What is this application about?
 
-Aplikasi ini membantu operator KPU Kabupaten Tulang Bawang Barat mengolah laporan absensi pegawai bulanan dalam format PDF. Aplikasi mengekstrak catatan kehadiran, menghitung pemenuhan jam kerja, dan menyajikan hasilnya dalam tampilan per pegawai maupun rekap batch. Operator juga dapat mengekspor data ke CSV atau membuat rekap kehadiran bulanan dalam PDF.
+SINTAK (Sistem Informasi Tarik Absensi Kerja) membantu operator KPU Kabupaten Tulang Bawang Barat mengolah laporan absensi pegawai bulanan dalam format PDF. Aplikasi mengekstrak catatan kehadiran, menghitung pemenuhan jam kerja, dan menyajikan hasilnya dalam tampilan per pegawai maupun rekap batch. Operator juga dapat mengekspor data ke CSV atau membuat rekap kehadiran bulanan dalam PDF.
 
 Tujuannya adalah mempermudah peninjauan kehadiran sekaligus membedakan ketidakhadiran tanpa keterangan dari status yang sah, seperti sakit, cuti, izin, dinas luar, dan hari libur.
 

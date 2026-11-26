@@ -647,7 +647,7 @@ app.use((err, req, res, next) => {
 // Start Server
 if (require.main === module) {
     app.listen(PORT, () => {
-        console.log(`Server Absensi Parser berjalan di http://localhost:${PORT}`);
+        console.log(`Server SINTAK berjalan di http://localhost:${PORT}`);
     });
 }
 

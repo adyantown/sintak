@@ -1,7 +1,7 @@
 {
-  "name": "absen-parser",
+  "name": "sintak-absensi",
   "version": "1.0.0",
-  "description": "",
+  "description": "Sistem Informasi Tarik Absensi Kerja",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
