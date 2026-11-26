@@ -2,7 +2,8 @@ const PDFDocument = require('pdfkit');
 const path = require('path');
 
 const PAGE_MARGIN = 26;
-const FIRST_COLUMN_WIDTH = 170;
+const NUMBER_COLUMN_WIDTH = 24;
+const FIRST_COLUMN_WIDTH = 194;
 const EMPLOYEE_ROW_HEIGHT = 30;
 const FOOTER_HEIGHT = 18;
 const SIGNATURE_GAP = 14;
@@ -15,9 +16,9 @@ const ABSENCE_CATEGORIES = [
     { status: 'Cuti', title: 'CUTI' },
     { status: 'Sakit', title: 'SAKIT' },
     { status: 'Izin', title: 'IZIN' },
-    { status: 'Dinas Luar (DL)', title: 'DINAS LUAR (DL)' },
     { status: 'Tidak Melakukan Absensi', title: 'ALPA / TIDAK MELAKUKAN ABSENSI' },
     { status: 'Tidak Cek Out', title: 'TIDAK MELAKUKAN CHECK-OUT' },
+    { status: 'Dinas Luar (DL)', title: 'DINAS LUAR (DL)' },
     { status: 'Tidak Cek Masuk', title: 'TIDAK MELAKUKAN CHECK-IN' },
 ];
 
@@ -273,8 +274,13 @@ function drawTableHeader(doc, report, y, dayCount) {
     doc.font('Helvetica-Bold')
         .fontSize(7)
         .fillColor('#111111')
-        .text('NAMA PEGAWAI', tableX + 4, y + 7, {
-            width: FIRST_COLUMN_WIDTH - 8,
+        .text('NO.', tableX, y + 7, {
+            width: NUMBER_COLUMN_WIDTH,
+            align: 'center',
+            lineBreak: false,
+        })
+        .text('NAMA PEGAWAI', tableX + NUMBER_COLUMN_WIDTH + 4, y + 7, {
+            width: FIRST_COLUMN_WIDTH - NUMBER_COLUMN_WIDTH - 8,
             align: 'left',
             lineBreak: false,
         });
@@ -293,6 +299,11 @@ function drawTableHeader(doc, report, y, dayCount) {
         });
     }
 
+    doc.moveTo(tableX + NUMBER_COLUMN_WIDTH, y)
+        .lineTo(tableX + NUMBER_COLUMN_WIDTH, y + headerHeight)
+        .lineWidth(0.3)
+        .stroke('#777777');
+
     const firstDayDivider = tableX + FIRST_COLUMN_WIDTH;
     doc.moveTo(firstDayDivider, y)
         .lineTo(firstDayDivider, y + headerHeight)
@@ -301,13 +312,13 @@ function drawTableHeader(doc, report, y, dayCount) {
     return { tableX, tableWidth, dayWidth, nextY: y + headerHeight };
 }
 
-function drawEmployeeRow(doc, employee, recordsByDay, geometry, y, dayCount) {
+function drawEmployeeRow(doc, employee, recordsByDay, geometry, y, dayCount, employeeNumber) {
     const { tableX, tableWidth, dayWidth } = geometry;
     const rowHeight = EMPLOYEE_ROW_HEIGHT;
     const halfHeight = rowHeight / 2;
 
     doc.rect(tableX, y, tableWidth, rowHeight).lineWidth(0.45).stroke('#666666');
-    doc.moveTo(tableX, y + halfHeight)
+    doc.moveTo(tableX + NUMBER_COLUMN_WIDTH, y + halfHeight)
         .lineTo(tableX + tableWidth, y + halfHeight)
         .lineWidth(0.3)
         .stroke('#999999');
@@ -315,12 +326,25 @@ function drawEmployeeRow(doc, employee, recordsByDay, geometry, y, dayCount) {
         .lineTo(tableX + FIRST_COLUMN_WIDTH, y + rowHeight)
         .lineWidth(0.7)
         .stroke('#666666');
+    doc.moveTo(tableX + NUMBER_COLUMN_WIDTH, y)
+        .lineTo(tableX + NUMBER_COLUMN_WIDTH, y + rowHeight)
+        .lineWidth(0.3)
+        .stroke('#aaaaaa');
+
+    doc.font('Helvetica')
+        .fontSize(7.5)
+        .fillColor('#111111')
+        .text(String(employeeNumber), tableX + 2, y + 11, {
+            width: NUMBER_COLUMN_WIDTH - 4,
+            align: 'center',
+            lineBreak: false,
+        });
 
     doc.font('Helvetica-Bold')
         .fontSize(7.5)
         .fillColor('#111111')
-        .text(employee.name, tableX + 4, y + 8, {
-            width: FIRST_COLUMN_WIDTH - 8,
+        .text(employee.name, tableX + NUMBER_COLUMN_WIDTH + 4, y + 8, {
+            width: FIRST_COLUMN_WIDTH - NUMBER_COLUMN_WIDTH - 8,
             height: 10,
             ellipsis: true,
             lineBreak: false,
@@ -328,8 +352,8 @@ function drawEmployeeRow(doc, employee, recordsByDay, geometry, y, dayCount) {
     doc.font('Helvetica')
         .fontSize(6)
         .fillColor('#555555')
-        .text(`NIP: ${employee.nip}`, tableX + 4, y + 21, {
-            width: FIRST_COLUMN_WIDTH - 8,
+        .text(`NIP: ${employee.nip}`, tableX + NUMBER_COLUMN_WIDTH + 4, y + 21, {
+            width: FIRST_COLUMN_WIDTH - NUMBER_COLUMN_WIDTH - 8,
             height: 8,
             ellipsis: true,
             lineBreak: false,
@@ -391,7 +415,15 @@ function buildAbsenceSummary(employees) {
     return ABSENCE_CATEGORIES.flatMap(({ status, title }) => {
         const entries = employees.flatMap((employee) => {
             const days = [...new Set(employee.records
-                .filter((record) => !record.isHoliday && record.status === status)
+                .filter((record) => {
+                    if (record.isHoliday) return false;
+                    if (status === 'Dinas Luar (DL)') {
+                        return record.status === status
+                            || record.kodeMasuk?.toUpperCase() === 'DL'
+                            || record.kodePulang?.toUpperCase() === 'DL';
+                    }
+                    return record.status === status;
+                })
                 .map((record) => Number(record.tanggal.slice(0, 2))))]
                 .sort((first, second) => first - second);
             return days.length > 0
@@ -631,7 +663,7 @@ async function createAttendanceReport(report) {
 
         while (employeeIndex < endIndex) {
             const employee = employees[employeeIndex];
-            drawEmployeeRow(doc, employee, employee.recordsByDay, geometry, geometry.nextY, dayCount);
+            drawEmployeeRow(doc, employee, employee.recordsByDay, geometry, geometry.nextY, dayCount, employeeIndex + 1);
             geometry.nextY += EMPLOYEE_ROW_HEIGHT;
             employeeIndex++;
         }
