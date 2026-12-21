@@ -419,6 +419,10 @@ async function parseAbsensiPdf(buffer, filename = '') {
 
     // Summary Statistics
     const workingDays = records.filter((r) => !r.isWeekend);
+    const attendanceRecordedCount = records.filter((record) => (
+        ['WFO', 'WFH'].includes(record.kodeMasuk?.toUpperCase())
+        && ['WFO', 'WFH'].includes(record.kodePulang?.toUpperCase())
+    )).length;
     const hadirUtuhCount = workingDays.filter((r) => r.status === 'Hadir Penuh').length;
     const jamKurangCount = workingDays.filter((r) => r.status === 'Jam Kerja Kurang').length;
     const tidakMelakukanAbsensiCount = workingDays.filter((r) => r.status === 'Tidak Melakukan Absensi').length;
@@ -444,6 +448,7 @@ async function parseAbsensiPdf(buffer, filename = '') {
         totalWeekendDays: records.filter((record) => record.dayOfWeek === 0 || record.dayOfWeek === 6).length,
         totalHolidayDays: records.filter((record) => record.isHoliday).length,
         totalNonWorkingDays: records.filter((record) => record.isWeekend).length,
+        attendanceRecordedCount,
         hadirUtuhCount,
         jamKurangCount,
         tidakMelakukanAbsensiCount,

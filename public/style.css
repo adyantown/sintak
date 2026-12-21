@@ -756,6 +756,16 @@ body {
     opacity: 0.7;
 }
 
+.row-absence {
+    background: #f5f3ff;
+    box-shadow: inset 4px 0 var(--status-purple);
+}
+
+.row-dl {
+    background: #eff6ff;
+    box-shadow: inset 4px 0 var(--status-blue);
+}
+
 .holiday-note {
     color: var(--kpu-dark);
     font-weight: 600;

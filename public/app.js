@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // KPI DOM
     const kpiWorkingDays = document.getElementById('kpiWorkingDays');
+    const kpiAttendanceRecorded = document.getElementById('kpiAttendanceRecorded');
     const kpiHadirUtuh = document.getElementById('kpiHadirUtuh');
     const kpiHadirUtuhPct = document.getElementById('kpiHadirUtuhPct');
     const kpiJamKurang = document.getElementById('kpiJamKurang');
@@ -237,12 +238,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Calculate Overall Batch KPIs
         const totalWorkingDays = allParsedData.reduce((acc, d) => acc + (d.summary ? d.summary.totalWorkingDays : 0), 0);
+        const totalAttendanceRecorded = allParsedData.reduce((acc, d) => acc + (d.summary ? d.summary.attendanceRecordedCount || 0 : 0), 0);
         const totalHadirUtuh = allParsedData.reduce((acc, d) => acc + (d.summary ? d.summary.hadirUtuhCount : 0), 0);
         const totalJamKurang = allParsedData.reduce((acc, d) => acc + (d.summary ? d.summary.jamKurangCount : 0), 0);
         const totalTidakAbsen = allParsedData.reduce((acc, d) => acc + (d.summary ? d.summary.tidakMelakukanAbsensiCount : 0), 0);
         const totalLateDays = allParsedData.reduce((acc, d) => acc + (d.summary ? d.summary.lateDaysCount : 0), 0);
 
         kpiWorkingDays.textContent = totalWorkingDays;
+        kpiAttendanceRecorded.textContent = totalAttendanceRecorded;
         kpiHadirUtuh.textContent = totalHadirUtuh;
         kpiHadirUtuhPct.textContent = totalWorkingDays > 0 ? `${Math.round((totalHadirUtuh / totalWorkingDays) * 100)}% dari total` : '0%';
         kpiJamKurang.textContent = totalJamKurang;
@@ -270,6 +273,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Render Summary KPIs
     function renderSummaryKpis(summary) {
         kpiWorkingDays.textContent = summary.totalWorkingDays;
+        kpiAttendanceRecorded.textContent = summary.attendanceRecordedCount || 0;
         kpiHadirUtuh.textContent = summary.hadirUtuhCount;
 
         const hadirPct = summary.totalWorkingDays > 0 ? Math.round((summary.hadirUtuhCount / summary.totalWorkingDays) * 100) : 0;
@@ -381,6 +385,16 @@ document.addEventListener('DOMContentLoaded', () => {
         filtered.forEach((r) => {
             const tr = document.createElement('tr');
             if (r.isWeekend) tr.classList.add('row-weekend');
+            if (['Izin', 'Cuti', 'Sakit', 'Tidak Melakukan Absensi'].includes(r.status)) {
+                tr.classList.add('row-absence');
+            }
+            if (
+                r.status === 'Dinas Luar (DL)'
+                || r.kodeMasuk?.toUpperCase() === 'DL'
+                || r.kodePulang?.toUpperCase() === 'DL'
+            ) {
+                tr.classList.add('row-dl');
+            }
 
             const kodeMasukBadge = r.kodeMasuk !== '-' ? `<span class="code-tag ${r.kodeMasuk === 'WFO' ? 'code-wfo' : 'code-wfh'}">${r.kodeMasuk}</span>` : '';
             const kodePulangBadge = r.kodePulang !== '-' ? `<span class="code-tag ${r.kodePulang === 'WFO' ? 'code-wfo' : 'code-wfh'}">${r.kodePulang}</span>` : '';
